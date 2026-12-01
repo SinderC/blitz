@@ -17,6 +17,7 @@ pub struct Config {
     pub(crate) devtools_shortcuts: Vec<KeyboardShortcut>,
     pub(crate) request_filter: Option<RequestFilter>,
     pub(crate) protocols: Protocols,
+    pub(crate) hide_on_close: bool,
     #[cfg(all(feature = "net", not(target_arch = "wasm32")))]
     pub(crate) http_client: Option<blitz_net::reqwest::Client>,
 }
@@ -54,6 +55,7 @@ impl Default for Config {
             },
             request_filter: None,
             protocols: Protocols::new(),
+            hide_on_close: false,
             #[cfg(all(feature = "net", not(target_arch = "wasm32")))]
             http_client: None,
         }
@@ -68,6 +70,13 @@ impl Config {
     /// Set the configuration for the window.
     pub fn with_window_attributes(mut self, attrs: WindowAttributes) -> Self {
         self.window_attributes = attrs;
+        self
+    }
+
+    /// Hide the window when it's closed, rather than closing it, so it can be shown
+    /// again: as a macOS app keeps running with its window closed.
+    pub fn with_hide_on_close(mut self, hide_on_close: bool) -> Self {
+        self.hide_on_close = hide_on_close;
         self
     }
 

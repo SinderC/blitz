@@ -64,6 +64,24 @@ impl<Rend: WindowRenderer> BlitzApplication<Rend> {
         self.pending_windows.push(window_config);
     }
 
+    /// Hides the window if it [hides on close](WindowConfig::with_hide_on_close), else
+    /// drops it, and exits once no window is left.
+    fn close_window(&mut self, event_loop: &dyn ActiveEventLoop, window_id: WindowId) {
+        if let Some(window) = self.windows.get(&window_id)
+            && window.hide_on_close
+        {
+            window.window.set_visible(false);
+            return;
+        }
+        // Drop window before exiting event loop
+        // See https://github.com/rust-windowing/winit/issues/4135
+        let window = self.windows.remove(&window_id);
+        drop(window);
+        if self.windows.is_empty() {
+            event_loop.exit();
+        }
+    }
+
     fn window_mut_by_doc_id(&mut self, doc_id: usize) -> Option<&mut View<Rend>> {
         self.windows
             .values_mut()
@@ -97,15 +115,7 @@ impl<Rend: WindowRenderer> BlitzApplication<Rend> {
                     window.poll();
                 };
             }
-            BlitzShellEvent::CloseWindow { window_id } => {
-                // Drop window before exiting event loop
-                // See https://github.com/rust-windowing/winit/issues/4135
-                let window = self.windows.remove(&window_id);
-                drop(window);
-                if self.windows.is_empty() {
-                    event_loop.exit();
-                }
-            }
+            BlitzShellEvent::CloseWindow { window_id } => self.close_window(event_loop, window_id),
             BlitzShellEvent::ResumeReady { window_id } => {
                 // The renderer fires `on_ready` after it has sent on the
                 // channel, so `complete_resume` should always succeed here.
@@ -223,15 +233,9 @@ impl<Rend: WindowRenderer> ApplicationHandler for BlitzApplication<Rend> {
             }
             return;
         }
-        // Exit the app when window close is requested.
+        // Close, or hide, the window when asked.
         if matches!(event, WindowEvent::CloseRequested) {
-            // Drop window before exiting event loop
-            // See https://github.com/rust-windowing/winit/issues/4135
-            let window = self.windows.remove(&window_id);
-            drop(window);
-            if self.windows.is_empty() {
-                event_loop.exit();
-            }
+            self.close_window(event_loop, window_id);
             return;
         }
 

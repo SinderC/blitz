@@ -45,6 +45,7 @@ pub struct WindowConfig<Rend: WindowRenderer> {
     doc: Box<dyn Document>,
     pub(crate) attributes: WindowAttributes,
     renderer: Rend,
+    hide_on_close: bool,
 }
 
 impl<Rend: WindowRenderer> WindowConfig<Rend> {
@@ -61,7 +62,15 @@ impl<Rend: WindowRenderer> WindowConfig<Rend> {
             doc,
             attributes,
             renderer,
+            hide_on_close: false,
         }
+    }
+
+    /// Hide the window when it's closed, rather than dropping it, so it can be shown
+    /// again: as a macOS app keeps running with its window closed.
+    pub fn with_hide_on_close(mut self, hide_on_close: bool) -> Self {
+        self.hide_on_close = hide_on_close;
+        self
     }
 }
 
@@ -97,6 +106,8 @@ pub struct View<Rend: WindowRenderer> {
     pub active_events: Arc<AtomicRefCell<Vec<BlitzPointerEvent>>>,
     pub animation_timer: Option<Instant>,
     pub is_visible: bool,
+    /// See [`WindowConfig::with_hide_on_close`].
+    pub(crate) hide_on_close: bool,
     pub safe_area_insets: PhysicalInsets<u32>,
 
     #[cfg(target_arch = "wasm32")]
@@ -211,6 +222,7 @@ impl<Rend: WindowRenderer> View<Rend> {
 
         Self {
             renderer: config.renderer,
+            hide_on_close: config.hide_on_close,
             waker: None,
             animation_timer: None,
             keyboard_modifiers: Default::default(),
