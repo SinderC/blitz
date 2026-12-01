@@ -32,8 +32,8 @@ pub enum BlitzShellEvent {
     },
 
     /// Close a window programmatically (e.g. a custom titlebar close button).
-    /// Hides or closes the window as `WindowEvent::CloseRequested` does, but the
-    /// embedder's window event handlers don't see it.
+    /// Closes the window as `WindowEvent::CloseRequested` does, though the app handles
+    /// that one itself, but the embedder's window event handlers don't see it.
     CloseWindow {
         window_id: WindowId,
     },

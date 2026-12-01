@@ -107,6 +107,6 @@ impl WindowFactory {
             limits: self.limits.clone(),
         });
         WindowConfig::with_attributes(Box::new(doc) as _, renderer, config.window_attributes)
-            .with_hide_on_close(config.hide_on_close)
+            .with_app_handles_close(config.app_handles_close)
     }
 }

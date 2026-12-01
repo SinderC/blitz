@@ -64,15 +64,8 @@ impl<Rend: WindowRenderer> BlitzApplication<Rend> {
         self.pending_windows.push(window_config);
     }
 
-    /// Hides the window if it [hides on close](WindowConfig::with_hide_on_close), else
-    /// drops it, and exits once no window is left.
+    /// Drops the window, and exits once no window is left.
     fn close_window(&mut self, event_loop: &dyn ActiveEventLoop, window_id: WindowId) {
-        if let Some(window) = self.windows.get(&window_id)
-            && window.hide_on_close
-        {
-            window.window.set_visible(false);
-            return;
-        }
         // Drop window before exiting event loop
         // See https://github.com/rust-windowing/winit/issues/4135
         let window = self.windows.remove(&window_id);
@@ -233,9 +226,15 @@ impl<Rend: WindowRenderer> ApplicationHandler for BlitzApplication<Rend> {
             }
             return;
         }
-        // Close, or hide, the window when asked.
+        // Close the window when asked, unless the app does as it likes.
         if matches!(event, WindowEvent::CloseRequested) {
-            self.close_window(event_loop, window_id);
+            if !self
+                .windows
+                .get(&window_id)
+                .is_some_and(|window| window.app_handles_close)
+            {
+                self.close_window(event_loop, window_id);
+            }
             return;
         }
 

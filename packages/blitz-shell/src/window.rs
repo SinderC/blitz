@@ -45,7 +45,7 @@ pub struct WindowConfig<Rend: WindowRenderer> {
     doc: Box<dyn Document>,
     pub(crate) attributes: WindowAttributes,
     renderer: Rend,
-    hide_on_close: bool,
+    app_handles_close: bool,
 }
 
 impl<Rend: WindowRenderer> WindowConfig<Rend> {
@@ -62,14 +62,15 @@ impl<Rend: WindowRenderer> WindowConfig<Rend> {
             doc,
             attributes,
             renderer,
-            hide_on_close: false,
+            app_handles_close: false,
         }
     }
 
-    /// Hide the window when it's closed, rather than dropping it, so it can be shown
-    /// again: as a macOS app keeps running with its window closed.
-    pub fn with_hide_on_close(mut self, hide_on_close: bool) -> Self {
-        self.hide_on_close = hide_on_close;
+    /// Leave a close request (the window's close button) to the app, which hears
+    /// `WindowEvent::CloseRequested`, rather than closing the window: so a macOS app
+    /// can hide it and keep running. `BlitzShellEvent::CloseWindow` still closes it.
+    pub fn with_app_handles_close(mut self, app_handles_close: bool) -> Self {
+        self.app_handles_close = app_handles_close;
         self
     }
 }
@@ -106,8 +107,8 @@ pub struct View<Rend: WindowRenderer> {
     pub active_events: Arc<AtomicRefCell<Vec<BlitzPointerEvent>>>,
     pub animation_timer: Option<Instant>,
     pub is_visible: bool,
-    /// See [`WindowConfig::with_hide_on_close`].
-    pub(crate) hide_on_close: bool,
+    /// See [`WindowConfig::with_app_handles_close`].
+    pub(crate) app_handles_close: bool,
     pub safe_area_insets: PhysicalInsets<u32>,
 
     #[cfg(target_arch = "wasm32")]
@@ -222,7 +223,7 @@ impl<Rend: WindowRenderer> View<Rend> {
 
         Self {
             renderer: config.renderer,
-            hide_on_close: config.hide_on_close,
+            app_handles_close: config.app_handles_close,
             waker: None,
             animation_timer: None,
             keyboard_modifiers: Default::default(),
