@@ -107,6 +107,9 @@ pub struct View<Rend: WindowRenderer> {
     pub active_events: Arc<AtomicRefCell<Vec<BlitzPointerEvent>>>,
     pub animation_timer: Option<Instant>,
     pub is_visible: bool,
+    /// The window was asked to be visible and is kept hidden until its first frame is
+    /// painted, so it doesn't open showing the system's blank (white) background.
+    show_after_first_frame: bool,
     /// See [`WindowConfig::with_app_handles_close`].
     pub(crate) app_handles_close: bool,
     pub safe_area_insets: PhysicalInsets<u32>,
@@ -150,8 +153,11 @@ impl<Rend: WindowRenderer> View<Rend> {
         event_loop: &dyn ActiveEventLoop,
         proxy: &BlitzShellProxy,
     ) -> Self {
-        // We create window as invisble and then later make window visible
-        // after AccessKit has initialised to avoid AccessKit panics
+        // We create window as invisible and then later make window visible
+        // after AccessKit has initialised to avoid AccessKit panics, and after the
+        // first frame is painted (`complete_resume`), so that the window doesn't show
+        // the system's blank background while the document builds and the renderer
+        // starts.
         let is_visible = config.attributes.visible;
         // Capture the requested surface size before consuming `attributes`, so we can
         // seed the viewport on platforms (winit-web) that report `surface_size() == 0×0`
@@ -162,10 +168,6 @@ impl<Rend: WindowRenderer> View<Rend> {
         let winit_window: Arc<dyn Window> = Arc::from(event_loop.create_window(attrs).unwrap());
         #[cfg(feature = "accessibility")]
         let accessibility = AccessibilityState::new(&*winit_window, proxy.clone());
-
-        if is_visible {
-            winit_window.set_visible(true);
-        }
 
         // Create viewport
         let scale = winit_window.scale_factor() as f32;
@@ -241,7 +243,12 @@ impl<Rend: WindowRenderer> View<Rend> {
             #[cfg(target_arch = "wasm32")]
             resize_timer_scheduled: false,
             pointer_pos: Default::default(),
-            is_visible: winit_window.is_visible().unwrap_or(true),
+            // A window asked to be visible counts as visible from the start, so its
+            // first frame is painted while it is kept hidden. One asked to be hidden
+            // counts as visible where winit can't hide a window (Wayland, web, mobile:
+            // `is_visible()` is `None`), as nothing there would set it later.
+            is_visible: is_visible || winit_window.is_visible().is_none(),
+            show_after_first_frame: is_visible,
             #[cfg(feature = "accessibility")]
             accessibility,
 
@@ -371,6 +378,12 @@ impl<Rend: WindowRenderer> View<Rend> {
                 insets.top,
             )
         });
+
+        drop(inner);
+
+        if std::mem::take(&mut self.show_after_first_frame) {
+            self.window.set_visible(true);
+        }
 
         self.waker = Some(create_waker(&self.proxy, window_id));
         true
